@@ -80,6 +80,7 @@ from .wait import (
     wait_none,
     wait_random,
     wait_random_exponential,
+    wait_random_exponential_jitter,
 )
 from .wait import wait_random_exponential as wait_full_jitter
 
@@ -803,4 +804,5 @@ __all__ = [
     "wait_none",
     "wait_random",
     "wait_random_exponential",
+    "wait_random_exponential_jitter",
 ]

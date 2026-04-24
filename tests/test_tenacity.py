@@ -658,6 +658,47 @@ class TestWaitConditions(unittest.TestCase):
         with self.assertRaises(ValueError):
             tenacity.wait_exponential_jitter(initial=5, multiplier=10)
 
+    def test_wait_random_exponential_jitter(self) -> None:
+        fn = tenacity.wait_random_exponential_jitter(
+            multiplier=0.5, max=60.0, jitter=1.0
+        )
+
+        for _ in range(1000):
+            self._assert_inclusive_range(fn(make_retry_state(1, 0)), 0, 0.5 + 1.0)
+            self._assert_inclusive_range(fn(make_retry_state(2, 0)), 0, 1.0 + 1.0)
+            self._assert_inclusive_range(fn(make_retry_state(3, 0)), 0, 2.0 + 1.0)
+            self._assert_inclusive_range(fn(make_retry_state(4, 0)), 0, 4.0 + 1.0)
+            self._assert_inclusive_range(fn(make_retry_state(5, 0)), 0, 8.0 + 1.0)
+            self._assert_inclusive_range(fn(make_retry_state(6, 0)), 0, 16.0 + 1.0)
+            self._assert_inclusive_range(fn(make_retry_state(7, 0)), 0, 32.0 + 1.0)
+            self._assert_inclusive_range(fn(make_retry_state(8, 0)), 0, 60.0)
+            self._assert_inclusive_range(fn(make_retry_state(9, 0)), 0, 60.0)
+
+        max_wait = 5
+        fn = tenacity.wait_random_exponential_jitter(multiplier=10, max=max_wait, jitter=2)
+        for _ in range(1000):
+            self._assert_inclusive_range(fn(make_retry_state(1, 0)), 0.00, max_wait)
+
+        min_wait = 5
+        fn = tenacity.wait_random_exponential_jitter(min=min_wait, jitter=1)
+        for _ in range(1000):
+            result = fn(make_retry_state(1, 0))
+            self._assert_inclusive_range(result, min_wait, 5 + 1.0)
+
+        fn = tenacity.wait_random_exponential_jitter()
+        fn(make_retry_state(0, 0))
+
+    def test_wait_random_exponential_jitter_timedelta(self) -> None:
+        from datetime import timedelta
+
+        fn = tenacity.wait_random_exponential_jitter(
+            max=timedelta(seconds=60),
+            jitter=timedelta(seconds=2),
+            min=timedelta(seconds=5),
+        )
+        for _ in range(1000):
+            self._assert_inclusive_range(fn(make_retry_state(1, 0)), 5, 5 + 2)
+
     def test_wait_retry_state_attributes(self) -> None:
         class ExtractCallState(Exception):
             pass
