@@ -238,6 +238,52 @@ class wait_random_exponential(wait_exponential):
         return random.uniform(self.min, high)
 
 
+class wait_random_exponential_jitter(wait_random_exponential):
+    """Random wait with exponentially widening window and additional jitter.
+
+    An extension of wait_random_exponential that adds an extra layer of random
+    jitter to help prevent thundering herd issues in large-scale retry scenarios.
+
+    This strategy combines two layers of randomness:
+    1. A random wait time in a geometrically expanding interval [min, high]
+       (same as wait_random_exponential)
+    2. An additional random jitter in [0, jitter]
+
+    This makes the retry delays even more dispersed across multiple clients,
+    reducing the likelihood of synchronized retries (thundering herd).
+
+    The final wait time is clamped to [min, max].
+
+    Example::
+
+        wait_random_exponential_jitter(multiplier=0.5,  # initial window 0.5s
+                                        max=60,          # max 60s timeout
+                                        jitter=1)        # extra 0-1s jitter
+    """
+
+    def __init__(
+        self,
+        multiplier: float = 1,
+        max: _utils.time_unit_type = _utils.MAX_WAIT,
+        exp_base: float = 2,
+        min: _utils.time_unit_type = 0,
+        jitter: _utils.time_unit_type = 1,
+    ) -> None:
+        super().__init__(
+            multiplier=multiplier,
+            max=max,
+            exp_base=exp_base,
+            min=min,
+        )
+        self.jitter = _utils.to_seconds(jitter)
+
+    def __call__(self, retry_state: "RetryCallState") -> float:
+        base = super().__call__(retry_state=retry_state)
+        extra_jitter = random.uniform(0, self.jitter)
+        result = base + extra_jitter
+        return max(max(0, self.min), min(result, self.max))
+
+
 class wait_exponential_jitter(wait_base):
     """Wait strategy that applies exponential backoff and jitter.
 
